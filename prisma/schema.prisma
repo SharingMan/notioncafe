@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String?   @unique
+  name           String?
+  image          String?
+  emailVerified  DateTime? @map("email_verified")
+  notionToken    String?   @map("notion_token")
+  notionWorkspaceId String? @map("notion_workspace_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  accounts      Account[]
+  sessions      Session[]
+  calendars     Calendar[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verificationtokens")
+}
+
+model Calendar {
+  id                String   @id @default(cuid())
+  userId            String   @map("user_id")
+  notionDatabaseId  String   @map("notion_database_id")
+  databaseName      String   @map("database_name")
+  icsToken          String   @unique @map("ics_token")
+  datePropertyName  String   @map("date_property_name")
+  titlePropertyName String   @default("Name") @map("title_property_name")
+  syncEnabled       Boolean  @default(true) @map("sync_enabled")
+  lastSyncedAt      DateTime? @map("last_synced_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  syncLogs SyncLog[]
+
+  @@map("calendars")
+}
+
+model SyncLog {
+  id           String   @id @default(cuid())
+  calendarId   String   @map("calendar_id")
+  eventType    String   @map("event_type")
+  notionPageId String   @map("notion_page_id")
+  syncedAt     DateTime @default(now()) @map("synced_at")
+
+  calendar Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@map("sync_logs")
+}
